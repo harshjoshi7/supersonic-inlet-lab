@@ -93,7 +93,7 @@ temperature is ignored. It is a study tool, not a design-approval tool.
 - pygasflow (GPL-3.0) is installed for development checks only and is named in the README. None of
   its code is used.
 - Public repository `harshjoshi7/supersonic-inlet-lab`, pushed once all checks pass.
-- Licence choice and GitHub Pages: asked at the end.
+- MIT licence. The live page is published from the `gh-pages` branch.
 
 ## Build order
 

@@ -115,3 +115,7 @@ Two findings:
 | `web/` | The page; `web/js/theory.js`, `solver.js` and `inlet.js` mirror the Python files |
 | `tests/`, `validate.py`, `tools/` | Tests, validation report, cross-checks |
 | `docs/design.md` | Design decisions |
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). three.js keeps its own MIT licence in `web/vendor/three/LICENSE`.
