@@ -65,6 +65,10 @@ class Shape:
         self.xe = self.xs + o["diffuser"] * h
         self.drop = (o["exit"] - 1) * o["throat"] * h
         self.y_exit = self.yc - self.ytop + self.drop
+        for k in range(1, 101):
+            x = self.xl + (self.xe - self.xl) * k / 100
+            if self.cowl_outside(x) <= self.cowl_inside(x):
+                raise ValueError("the inside of the cowl would cross its outside: reduce the cowl drop")
 
     def body(self, x):
         """Height of the ramp, shoulder and diffuser floor."""
@@ -123,14 +127,14 @@ def make_grid(shape, n=40):
     return np.array(X), Y, n, ilip
 
 
-def theory(shape, M, g=G):
+def theory(shape, M):
     """Shock-theory estimate at flight Mach M for this shape, or None if a ramp shock detaches.
 
     Captured air: the streamline that reaches the lip is traced back through the ramp shocks.
     Above the design Mach number the ramp shocks fall inside the lip, all air in front of the
     inlet is captured, and the recovery figure is only indicative.
     """
-    s = ramp_system(M, shape.angles, g)
+    s = ramp_system(M, shape.angles)
     if s is None:
         return None
     x, y = shape.xl, shape.yl
@@ -144,9 +148,7 @@ def theory(shape, M, g=G):
             x, y = x - t * cos(th), y - t * sin(th)
         th = up
     s["capture"] = min(y, 1.0)
-    p2 = s["p0_ramps"] * p_ratio(s["M_last"], g) * normal_shock(s["M_last"], g)[1]
-    s["p_after"] = p2  # static pressure behind the last shock / free-stream total pressure
-    b = shock_angle(M, np.arctan(shape.tout), g)
+    b = shock_angle(M, np.arctan(shape.tout))
     s["cowl_attached"] = b is not None
     return s
 

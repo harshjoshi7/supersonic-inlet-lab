@@ -39,6 +39,10 @@ export class Shape {
     this.xe = this.xs + o.diffuser * h;
     this.drop = (o.exit - 1) * o.throat * h;
     this.y_exit = this.yc - this.ytop + this.drop;
+    for (let k = 1; k <= 100; k++) {
+      const x = this.xl + (this.xe - this.xl) * k / 100;
+      if (this.cowlOutside(x) <= this.cowlInside(x)) throw new RangeError("the inside of the cowl would cross its outside: reduce the cowl drop");
+    }
   }
 
   body(x) {

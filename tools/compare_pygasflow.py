@@ -1,4 +1,4 @@
-"""Independent cross-check of inletlab/theory.py against pygasflow (GPL-3.0, by Davide Sandona).
+"""Independent cross-check of inletlab/theory.py against pygasflow (GPL-3.0, github.com/Davide-sd/pygasflow).
 
 pygasflow is only run here for comparison; none of its code is used in this project.
     pip install -r requirements-dev.txt

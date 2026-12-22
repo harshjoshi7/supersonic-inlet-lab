@@ -35,6 +35,8 @@ def test_bad_shapes_are_refused():
         Shape(2.0, [rad(15), rad(15)])
     with pytest.raises(ValueError):
         shape(cowl_drop=40)
+    with pytest.raises(ValueError):
+        shape(2.5, 1, cowl_drop=14)  # inside of the cowl would cross its outside
 
 
 def test_design_point_mach2_matches_shock_theory():

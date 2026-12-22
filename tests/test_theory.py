@@ -1,6 +1,6 @@
 """Shock theory against published tables and against a brute-force optimum."""
 import pytest
-from inletlab.theory import (area_ratio, atmosphere, deg, kantrowitz_contraction, mach_from_pm, max_deflection,
+from inletlab.theory import (area_ratio, atmosphere, deg, mach_from_pm, max_deflection,
                              normal_shock, oblique_shock, optimum_ramps, p_ratio, prandtl_meyer, rad,
                              ramp_system, ramps_to_mach, shock_angle)
 
@@ -60,7 +60,3 @@ def test_atmosphere_1976():
     with pytest.raises(ValueError):
         atmosphere(40000)
 
-
-def test_kantrowitz_limits():
-    assert kantrowitz_contraction(1.0001) == pytest.approx(1, abs=1e-3)
-    assert 1.2 < kantrowitz_contraction(2) < 1.25

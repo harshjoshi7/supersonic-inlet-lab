@@ -1,6 +1,16 @@
 # Supersonic Inlet Lab: design
 
-Status: 22 December 2026, awaiting approval. No code has been written.
+Status: approved and built on 22 December 2026. The build changed four things:
+
+- The throttle sets the Mach number the engine demands, not the exit pressure. A fixed pressure
+  start-up is harsh and unlike a real engine.
+- The ramp shocks meet slightly above the lip (3% of the capture height). Without this gap the
+  Mach 3 inlet swallowed the air behind the cowl's own shock and expelled its last shock.
+- The internal contraction limit (Kantrowitz) was left out: the page has no control that needs it.
+- The browser check allows 1e-6 for the optimum ramp angles, because recovery is flat at its maximum.
+  Everything else is held to 1e-9.
+
+Results are in `results/validation.md`.
 
 ## Purpose
 
@@ -34,7 +44,7 @@ A browser page with a 3D cut-away inlet and the flow drawn on its side wall.
 ## Method
 
 - **Theory:** oblique and normal shock relations, Prandtl-Meyer expansion, equal-strength ramp
-  optimum (Oswatitsch), internal contraction limit (Kantrowitz).
+  optimum (Oswatitsch).
 - **Flow solver:** 2D Euler equations, finite volume, second order with a slope limiter, HLLC
   fluxes with extra damping at strong shocks. One block runs under the cowl and one above it,
   joined ahead of the lip.
@@ -62,7 +72,8 @@ These are targets, not results.
 **Early check (scratch calculation, 22 December 2026):** the shock formulas gave 0.9824, 0.9952 and
 0.9978 against SUPIN's 0.9824, 0.9952 and 0.9979. Against the 1947 table, one-ramp values agree
 within 0.003. With more ramps most agree within 0.01, but at Mach 4 the table is higher by 0.013
-(two ramps) and 0.026 (three ramps). The cause is not yet known and will be investigated, not hidden.
+(two ramps) and 0.026 (three ramps). The build found
+the cause: at Mach 4 the printed pressures do not follow from the shock strengths printed beside them.
 
 **Comparison with experiment:** NACA RM E56H23 tested a two-ramp inlet at Mach 3.07. It gives 72%
 recovery from shock losses alone, but measured 55% without boundary-layer removal and 64% with it.

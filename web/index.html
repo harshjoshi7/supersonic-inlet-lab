@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supersonic Inlet Lab</title>
+<meta name="description" content="Design a supersonic ramp inlet from shock theory and check it with a 2D flow solver running in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 14 9 9l6-1v6zM8 5l7-3v2z' fill='%2314a47f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports": {"three": "./vendor/three/three.module.js"}}</script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Supersonic Inlet Lab</h1>
+  <p>Slow supersonic air for an engine with as little pressure loss as possible.</p>
+</header>
+<main>
+  <form id="controls" aria-label="Inlet design" onsubmit="return false">
+    <label class="row">Example
+      <select id="preset"></select>
+    </label>
+    <fieldset>
+      <legend>Shape</legend>
+      <div class="field"><label for="Md">Design Mach number</label><output id="Md_o"></output><input id="Md" type="range" min="1.5" max="3.2" step="0.05"></div>
+      <div class="field"><span id="nl">Number of ramps</span>
+        <div class="seg" role="radiogroup" aria-labelledby="nl" id="ramps">
+          <label><input type="radio" name="n" value="1"><span>1</span></label><label><input type="radio" name="n" value="2"><span>2</span></label><label><input type="radio" name="n" value="3"><span>3</span></label>
+        </div></div>
+      <div class="field"><label for="a1">Ramp 1 turn</label><output id="a1_o"></output><input id="a1" type="range" min="2" max="32" step="0.1"></div>
+      <div class="field"><label for="a2">Ramp 2 turn</label><output id="a2_o"></output><input id="a2" type="range" min="2" max="32" step="0.1"></div>
+      <div class="field"><label for="a3">Ramp 3 turn</label><output id="a3_o"></output><input id="a3" type="range" min="2" max="32" step="0.1"></div>
+      <button type="button" id="optimise">Optimise ramps</button>
+      <div class="field"><label for="drop">Cowl angle below last ramp</label><output id="drop_o"></output><input id="drop" type="range" min="0" max="14" step="0.5"></div>
+      <div class="field"><label for="margin">Gap between shocks and lip</label><output id="margin_o"></output><input id="margin" type="range" min="0" max="0.1" step="0.005"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Flight</legend>
+      <div class="field"><label for="M">Flight Mach number</label><output id="M_o"></output><input id="M" type="range" min="1.5" max="3.4" step="0.05"></div>
+      <div class="field"><label for="alt">Altitude</label><output id="alt_o"></output><input id="alt" type="range" min="0" max="25" step="0.5"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Engine</legend>
+      <div class="field"><label for="demand">Air demand</label><output id="demand_o"></output><input id="demand" type="range" min="80" max="140" step="1" aria-describedby="demand_h"></div>
+      <p class="hint" id="demand_h">100% swallows exactly the air that shock theory predicts. Above that, the last shock moves into the duct and costs extra pressure. Below it, the shock is pushed out.</p>
+    </fieldset>
+  </form>
+
+  <section id="stage" aria-label="Flow through the inlet">
+    <div id="view"><canvas id="canvas" aria-label="3D view of the inlet with the computed flow on its far wall. Drag to turn, scroll to zoom."></canvas></div>
+    <p id="status" role="status"></p>
+    <p id="notice" hidden></p>
+    <div id="viewbar">
+      <div class="seg" role="radiogroup" aria-label="Colour the flow by" id="modes">
+        <label><input type="radio" name="mode" value="mach" checked><span>Mach</span></label><label><input type="radio" name="mode" value="pressure"><span>Pressure</span></label><label><input type="radio" name="mode" value="schlieren"><span>Schlieren</span></label>
+      </div>
+      <label class="tick"><input type="checkbox" id="lines" checked>Theory shocks</label>
+      <label class="tick"><input type="checkbox" id="dots">Air particles</label>
+      <label class="tick"><input type="checkbox" id="fine">Fine grid (slower)</label>
+      <button type="button" id="home">Reset view</button>
+    </div>
+    <div id="legend"><div id="bar"></div><div id="ticks"></div></div>
+  </section>
+
+  <aside aria-label="Results">
+    <table>
+      <thead><tr><th scope="col"></th><th scope="col">Shock theory</th><th scope="col">Flow solver</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Pressure recovery</th><td id="t_rec"></td><td id="s_rec"></td></tr>
+        <tr><th scope="row">Air captured</th><td id="t_cap"></td><td id="s_cap"></td></tr>
+        <tr><th scope="row">Engine-face Mach</th><td id="t_me"></td><td id="s_me"></td></tr>
+        <tr><th scope="row">Cowl pressure drag, C<sub>D</sub></th><td>not given</td><td id="s_cd"></td></tr>
+      </tbody>
+    </table>
+    <h2>At the engine face</h2>
+    <dl>
+      <dt>Total pressure</dt><dd id="p0"></dd>
+      <dt>Total temperature</dt><dd id="T0"></dd>
+      <dt>Airflow per m² of capture area</dt><dd id="mdot"></dd>
+    </dl>
+    <h2>Recovery against air captured</h2>
+    <svg id="cane" viewBox="0 0 300 190" role="img" aria-label="Settled points as the engine demand changes"></svg>
+    <p class="hint">Each settled flow adds a point. The cross is shock theory.</p>
+    <button type="button" id="restart">Restart flow</button>
+  </aside>
+</main>
+<footer>
+  <p>Perfect gas without friction, in two dimensions. Real inlets lose more to the boundary layer: a Mach 3.07 two-ramp inlet tested by NACA (RM E56H23) recovered 55% without boundary-layer removal and 64% with it, against 72% from shock losses alone. The picture shows the calculation settling, not real time. A study tool, not for design approval.</p>
+</footer>
+</body>
+</html>

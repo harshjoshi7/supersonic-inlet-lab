@@ -1,7 +1,6 @@
 """Shock theory for ramp (external-compression) inlets. Perfect gas, angles in radians.
 
 Equations: NACA Report 1135 (1953). Ramp optimum: K. Oswatitsch, NACA TM-1140 (1947).
-Starting limit: A. Kantrowitz and C. Donaldson, NACA ACR L5D20 (1945).
 """
 from math import asin, atan, cos, exp, inf, pi, sin, sqrt, tan
 
@@ -169,12 +168,6 @@ def ramps_to_mach(M, n, M_exit, g=GAMMA):
         else:
             hi = mid
     return _equal_strength(M, lo, n, g)[0]
-
-
-def kantrowitz_contraction(M, g=GAMMA):
-    """Largest entrance/throat area ratio that still starts by itself at entrance Mach M."""
-    M2, _, _ = normal_shock(M, g)
-    return area_ratio(M2, g)
 
 
 def atmosphere(h):
