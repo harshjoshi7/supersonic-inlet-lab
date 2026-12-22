@@ -1,8 +1,9 @@
-// 3D view: the inlet cut open along its centre plane, with the computed flow drawn on the cut.
+// 3D view: the inlet with its near side wall removed and the cowl cut short, so that the computed
+// flow can be seen on the far side wall.
 import * as THREE from "three";
 import { OrbitControls } from "../vendor/three/OrbitControls.js";
 
-const DEPTH = 1.1, PARTICLES = 700;
+const DEPTH = 1.1, COWL = 0.4, PARTICLES = 700;
 
 // Colour stops (position 0..1, r, g, b). Mach: blue below 1, pale at 1, red above.
 const MAPS = {
@@ -62,8 +63,8 @@ export class InletScene {
     this.field = null;
     const { X, Y, ni, njl, nj, ilip } = grid, N = ni + 1, base = -0.22;
     const outline = pts => new THREE.Shape(pts.map(p => new THREE.Vector2(...p)));
-    const solid = pts => {
-      const g = new THREE.ExtrudeGeometry(outline(pts), { depth: DEPTH, bevelEnabled: false });
+    const solid = (pts, depth) => {
+      const g = new THREE.ExtrudeGeometry(outline(pts), { depth, bevelEnabled: false });
       g.translate(0, 0, -DEPTH);
       this.parts.add(new THREE.Mesh(g, [this.cut, this.metal]));
     };
@@ -72,14 +73,14 @@ export class InletScene {
       if (X[i] >= 0) floor.push([X[i], Y[i]]);
       if (i >= ilip) { under.push([X[i], Y[njl * N + i]]); over.push([X[i], Y[(njl + 1) * N + i]]); }
     }
-    solid([...floor, [X[ni], base], [0.35, base]]);
-    solid([...under, ...over.slice(1).reverse()]);
-    // one textured sheet per block, just in front of the cut
+    solid([...floor, [X[ni], base], [0.35, base]], DEPTH);
+    solid([...under, ...over.slice(1).reverse()], COWL);
+    // one textured sheet per block, on the far side wall
     this.sheets = [[0, 0, njl], [njl + 1, njl, nj - njl]].map(([row0, cell0, cells]) => {
       const pos = new Float32Array((cells + 1) * N * 3), uv = new Float32Array((cells + 1) * N * 2), idx = [];
       for (let j = 0; j <= cells; j++) for (let i = 0; i < N; i++) {
         const k = j * N + i;
-        pos.set([X[i], Y[(row0 + j) * N + i], 0.002], 3 * k);
+        pos.set([X[i], Y[(row0 + j) * N + i], 0.002 - DEPTH], 3 * k);
         uv.set([i / ni, j / cells], 2 * k);
         if (j < cells && i < ni) idx.push(k, k + 1, k + N, k + 1, k + N + 1, k + N);
       }
@@ -112,12 +113,12 @@ export class InletScene {
     });
     lines.push([shape.xl, shape.yl, shape.xf, shape.yf]);
     for (const [x0, y0, x1, y1] of lines) {
-      const g = new THREE.BufferGeometry().setFromPoints([[x0, y0, 0.006], [x1, y1, 0.006]].map(p => new THREE.Vector3(...p)));
+      const g = new THREE.BufferGeometry().setFromPoints([[x0, y0, 0.006 - DEPTH], [x1, y1, 0.006 - DEPTH]].map(p => new THREE.Vector3(...p)));
       this.shocks.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x14d6a4 })));
       const q = new THREE.BufferGeometry();
       q.setAttribute("position", new THREE.BufferAttribute(new Float32Array([x0, y0, 0, x1, y1, 0, x0, y0, -DEPTH, x1, y1, -DEPTH]), 3));
       q.setIndex([0, 1, 2, 1, 3, 2]);
-      this.shocks.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: 0x14d6a4, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })));
+      this.shocks.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: 0x14d6a4, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })));
     }
   }
 
@@ -207,9 +208,9 @@ export class InletScene {
   home() {
     if (!this.shape) return;
     const x = (this.shape.xe - 0.3) / 2, t = Math.tan(this.camera.fov * Math.PI / 360);
-    const d = Math.max((this.shape.xe + 0.9) / (2 * t * this.camera.aspect), 1.25 / t);
-    this.controls.target.set(x, 0.72, -0.25);
-    this.camera.position.set(x - 0.24 * d, 0.72 + 0.27 * d, 0.93 * d);
+    const d = Math.max((this.shape.xe + 1.1) / (2 * t * this.camera.aspect), 1.25 / t);
+    this.controls.target.set(x, 0.62, -0.55);
+    this.camera.position.set(x - 0.3 * d, 0.62 + 0.3 * d, 0.88 * d);
     this.controls.update();
     this.moved = false;
     this.controls.addEventListener("start", () => { this.moved = true; }, { once: true });
