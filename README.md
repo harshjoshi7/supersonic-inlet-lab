@@ -8,6 +8,8 @@ loses total pressure, which costs thrust. A few weak shocks lose far less than o
 inlet uses ramps to make them. This project finds the best ramps, shows the flow, and shows what
 happens when the engine asks for too little air and the last shock is pushed out.
 
+**[Open the live page](https://harshjoshi7.github.io/supersonic-inlet-lab/)**
+
 ![Mach 2 inlet with two ramps, coloured by Mach number](results/explorer.png)
 
 ## What it does
