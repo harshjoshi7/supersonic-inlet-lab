@@ -2,6 +2,7 @@
 
 All lengths are in capture heights: the ramp tip is at (0, 0) and the cowl lip at height 1.
 """
+import warnings
 from math import cos, sin, sqrt, tan
 
 import numpy as np
@@ -256,10 +257,11 @@ def performance(f):
 
 def design_run(shape, M, demand=1.0, n=40, max_steps=9000):
     """Settle the flow with the engine demanding `demand` times the Mach number that would swallow
-    exactly the theoretical airflow at the theoretical recovery."""
+    exactly the theoretical airflow at the theoretical recovery. Warns if the flow has not settled."""
     t = theory(shape, M)
     f = start(shape, M, demand * matched_mach(shape, M, t["recovery"], t["capture"]), n)
-    settle(f, max_steps=max_steps)
+    if not settle(f, max_steps=max_steps)[1]:
+        warnings.warn(f"flow not settled after {max_steps} steps at Mach {M:g}", RuntimeWarning, stacklevel=2)
     return f, t
 
 

@@ -48,7 +48,7 @@ All 32 scored checks pass: [results/validation.md](results/validation.md).
 | NASA SUPIN ramp losses, Mach 1.7 to 1.3 (NTRS 20200000515, Table 3) | Within 0.0001 for 1, 2 and 3 ramps |
 | Exact shock tube, ramp shocks and expansion | Wall pressures within 0.1%; shock-tube error falls 1.8 times when the grid is doubled |
 | Shock theory, full Mach 2 inlet | Recovery 0.950, 0.954, 0.956 on finer and finer grids; theory 0.957 |
-| Shock theory, air captured at Mach 2.0, 2.25 and 2.5 | Within 0.006 |
+| Shock theory, air captured at Mach 2.0, 2.25 and 2.5 | Within 0.008 |
 | pygasflow 1.4.1 | Shock formulas agree to about 14 digits: [results/pygasflow_check.md](results/pygasflow_check.md) |
 | Browser code against Python | Flow fields agree to about 1e-14: [results/js_port_check.md](results/js_port_check.md) |
 

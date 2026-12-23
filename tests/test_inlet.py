@@ -49,6 +49,11 @@ def test_design_point_mach2_matches_shock_theory():
     assert r.min() > 0.1 and pr.min() > 0.1  # far from the safety floor of 0.01
 
 
+def test_design_run_warns_when_the_flow_has_not_settled():
+    with pytest.warns(RuntimeWarning, match="not settled"):
+        design_run(shape(), 2.0, n=20, max_steps=500)
+
+
 def test_expelled_shock_at_mach3_does_not_crash():
     rows, _ = throttle_sweep(shape(3.0), 3.0, [1.08, 0.9, 0.7], n=20)
     assert np.isfinite([r["capture"] for r in rows]).all()

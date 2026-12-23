@@ -26,12 +26,17 @@ def design(n):
 
 
 def one_ramp(_):
+    """This flow keeps swinging, so return the lowest and highest recovery over 10,000 more steps."""
     f, t = design_run(optimum_shape(2.0, 1), 2.0, 1.03, n=30)
-    return performance(f), t
+    swing = []
+    for _ in range(20):
+        f.run(500, 0.7)
+        swing.append(performance(f)["recovery"])
+    return min(swing), max(swing), t
 
 
 def offdesign(M):
-    f, t = design_run(optimum_shape(2.5, 1), M, 1.3, n=40, max_steps=5000)
+    f, t = design_run(optimum_shape(2.5, 1), M, 1.3, n=40, max_steps=20000)
     return performance(f), t
 
 
@@ -98,9 +103,10 @@ def main():
         check(f"Recovery, {n} cells across the duct", p["recovery"], t["recovery"], 0.01)
         check(f"Air captured, {n} cells", p["capture"], t["capture"], 0.01)
         check(f"Air in minus air out, {n} cells", p["mass_error"], 0, 1e-3)
-    p, t = single.result()
+    low, high, t = single.result()
     out.append("")
-    out.append(f"One optimum ramp at Mach 2 with 3% extra demand: recovery {p['recovery']:.4f}, theory limit {t['recovery']:.4f}.")
+    out.append(f"One optimum ramp at Mach 2 with 3% extra demand does not settle: recovery swings between "
+               f"{low:.3f} and {high:.3f} (theory limit {t['recovery']:.3f}).")
 
     table("Air captured away from the design Mach number",
           "One-ramp inlet designed for Mach 2.5. Reference: lip streamline traced back through the ramp "

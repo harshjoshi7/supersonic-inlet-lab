@@ -85,7 +85,7 @@ Two optimum ramps, Mach 2, engine demand matched to shock theory.
 | Air captured, 45 cells | 0.9831 | 0.9861 | 0.01 | pass |
 | Air in minus air out, 45 cells | -0.0001 | 0.0000 | 0.001 | pass |
 
-One optimum ramp at Mach 2 with 3% extra demand: recovery 0.8978, theory limit 0.9029.
+One optimum ramp at Mach 2 with 3% extra demand does not settle: recovery swings between 0.887 and 0.919 (theory limit 0.903).
 
 ## Air captured away from the design Mach number
 
@@ -93,8 +93,8 @@ One-ramp inlet designed for Mach 2.5. Reference: lip streamline traced back thro
 
 | Case | This project | Reference | Tolerance | Result |
 |---|---|---|---|---|
-| Flight Mach 2.0 | 0.8058 | 0.8114 | 0.02 | pass |
-| Flight Mach 2.25 | 0.9056 | 0.9017 | 0.02 | pass |
+| Flight Mach 2.0 | 0.8037 | 0.8114 | 0.02 | pass |
+| Flight Mach 2.25 | 0.8992 | 0.9017 | 0.02 | pass |
 | Flight Mach 2.5 | 0.9768 | 0.9805 | 0.02 | pass |
 
 ## Lowering the engine demand
