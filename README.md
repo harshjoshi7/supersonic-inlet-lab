@@ -10,7 +10,7 @@ happens when the engine asks for too little air and the last shock is pushed out
 
 **[Open the live page](https://harshjoshi7.github.io/supersonic-inlet-lab/)**
 
-![Mach 2 inlet with two ramps, coloured by Mach number](results/explorer.png)
+![Mach 2 inlet with two ramps, drawn as a black and white schlieren photograph with red handles on the ramps](results/explorer.png)
 
 ## What it does
 
@@ -20,8 +20,10 @@ happens when the engine asks for too little air and the last shock is pushed out
 - **Throttle:** lower the engine's air demand and follow pressure recovery against air captured, as in a
   wind-tunnel inlet test.
 - **Off-design:** fly the same inlet at another Mach number and see the spill.
-- **3D page:** colour by Mach number, pressure or schlieren (density change, as in wind-tunnel photographs),
-  with the shock lines of the theory drawn over the computed flow.
+- **The picture:** the computed flow drawn like a schlieren photograph, the black and white wind-tunnel
+  picture in which shocks show as dark bands. Drag the red rings to bend the ramps and the cowl, or type
+  exact values. The page can also colour by Mach number or pressure, draw the shock lines of the theory over
+  the flow, and show the inlet in 3D.
 
 ## Quick start
 
@@ -100,6 +102,8 @@ Two findings:
 ## Third-party software
 
 - [three.js](https://threejs.org/) r187 (MIT), unmodified in `web/vendor/three/`, draws the 3D view.
+- [IBM Plex Sans Condensed](https://github.com/IBM/plex) and Covered By Your Grace (SIL Open Font License 1.1) are the
+  page's typefaces. Their licences are in `web/fonts/`.
 - NumPy and Numba run the Python version.
 - [pygasflow](https://github.com/Davide-sd/pygasflow) (GPL-3.0) covers the same area of gas dynamics. It is
   used only as an independent check (`tools/compare_pygasflow.py`, `requirements-dev.txt`). None of its code is
@@ -112,10 +116,11 @@ Two findings:
 | `inletlab/theory.py` | Shock relations, best ramps, atmosphere |
 | `inletlab/solver.py` | Flow solver |
 | `inletlab/inlet.py` | Inlet shape, grid, performance, throttle sweep |
-| `web/` | The page; `web/js/theory.js`, `solver.js` and `inlet.js` mirror the Python files |
+| `web/` | The page; `web/js/theory.js`, `solver.js` and `inlet.js` mirror the Python files, `plate.js` draws the photograph |
 | `tests/`, `validate.py`, `tools/` | Tests, validation report, cross-checks |
 | `docs/design.md` | Design decisions |
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). three.js keeps its own MIT licence in `web/vendor/three/LICENSE`.
+MIT, see [LICENSE](LICENSE). three.js keeps its own MIT licence in `web/vendor/three/LICENSE`,
+and the fonts keep the licences in `web/fonts/`.

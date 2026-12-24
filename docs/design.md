@@ -21,13 +21,14 @@ does not.
 
 ## What the user sees
 
-A browser page with a 3D cut-away inlet and the flow drawn on its side wall.
+A browser page that opens on the flow drawn as a schlieren photograph (the black and white density-gradient
+image used in wind tunnels), with a 3D cut-away view on request.
 
-- **Design:** set flight Mach number, altitude, 1 to 3 ramps, ramp angles and cowl position.
-  "Optimise" sets the ramp angles for best pressure recovery.
-- **Run:** the flow solver starts and the shocks form live. View Mach number, pressure or a
-  schlieren-style picture (the density-gradient image used in wind tunnels).
-- **Throttle:** raise the back pressure and watch the final shock move forward, leave the inlet and
+- **Design:** drag the red rings on the ramps and the cowl, or type exact values. Set flight Mach number, altitude, 1 to 3 ramps, ramp angles and cowl position.
+  "Find the best ramps" sets the ramp angles for best pressure recovery.
+- **Run:** the flow solver starts and the shocks form live. View the photograph, Mach
+  number or pressure.
+- **Throttle:** lower the engine air demand and watch the final shock move forward, leave the inlet and
   spill air.
 - **Off-design:** change Mach number with the geometry fixed. The ramp shocks miss the cowl lip.
 - **Results:** pressure recovery, captured air fraction and cowl pressure drag, with theory and

@@ -2,24 +2,9 @@
 // flow can be seen on the far side wall.
 import * as THREE from "three";
 import { OrbitControls } from "../vendor/three/OrbitControls.js";
+import { LUT, range } from "./plate.js";
 
 const DEPTH = 1.1, COWL = 0.4, PARTICLES = 700;
-
-// Colour stops (position 0..1, r, g, b). Mach: blue below 1, pale at 1, red above.
-const MAPS = {
-  mach: [[0, 13, 48, 110], [0.25, 52, 120, 190], [0.5, 236, 236, 228], [0.75, 222, 122, 72], [1, 130, 20, 32]],
-  pressure: [[0, 20, 22, 60], [0.25, 74, 44, 130], [0.5, 176, 58, 118], [0.75, 240, 128, 76], [1, 252, 236, 170]],
-  schlieren: [[0, 238, 238, 232], [1, 12, 14, 18]],
-};
-const LUT = Object.fromEntries(Object.entries(MAPS).map(([name, s]) => {
-  const t = new Uint8Array(256 * 3);
-  for (let i = 0; i < 256; i++) {
-    const x = i / 255, k = Math.max(1, s.findIndex(q => q[0] >= x)), a = s[k - 1], b = s[k], f = (x - a[0]) / (b[0] - a[0]);
-    for (let c = 0; c < 3; c++) t[3 * i + c] = Math.round(a[c + 1] + f * (b[c + 1] - a[c + 1]));
-  }
-  return [name, t];
-}));
-export const cssGradient = name => `linear-gradient(90deg, ${MAPS[name].map(q => `rgb(${q.slice(1)}) ${q[0] * 100}%`).join(", ")})`;
 
 export class InletScene {
   constructor(canvas, { reducedMotion }) {
@@ -27,19 +12,19 @@ export class InletScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x11171b);
+    this.scene.background = new THREE.Color(0x0b0b0b);
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.maxPolarAngle = Math.PI * 0.62;
     this.controls.minDistance = 1.5;
     this.controls.maxDistance = 14;
-    this.scene.add(new THREE.HemisphereLight(0xe8f0f4, 0x2a3034, 2.2));
+    this.scene.add(new THREE.HemisphereLight(0xf4f4f4, 0x303030, 2.2));
     const sun = new THREE.DirectionalLight(0xffffff, 2.4);
     sun.position.set(-3, 5, 6);
     this.scene.add(sun);
-    this.metal = new THREE.MeshStandardMaterial({ color: 0x8d979c, metalness: 0.35, roughness: 0.5, side: THREE.DoubleSide });
-    this.cut = new THREE.MeshStandardMaterial({ color: 0x59646a, metalness: 0.1, roughness: 0.85, side: THREE.DoubleSide });
+    this.metal = new THREE.MeshStandardMaterial({ color: 0x9a9a9a, metalness: 0.35, roughness: 0.5, side: THREE.DoubleSide });
+    this.cut = new THREE.MeshStandardMaterial({ color: 0x5e5e5e, metalness: 0.1, roughness: 0.85, side: THREE.DoubleSide });
     this.parts = new THREE.Group();
     this.shocks = new THREE.Group();
     this.scene.add(this.parts, this.shocks);
@@ -114,11 +99,11 @@ export class InletScene {
     lines.push([shape.xl, shape.yl, shape.xf, shape.yf]);
     for (const [x0, y0, x1, y1] of lines) {
       const g = new THREE.BufferGeometry().setFromPoints([[x0, y0, 0.006 - DEPTH], [x1, y1, 0.006 - DEPTH]].map(p => new THREE.Vector3(...p)));
-      this.shocks.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x14d6a4 })));
+      this.shocks.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xff4a3d })));
       const q = new THREE.BufferGeometry();
       q.setAttribute("position", new THREE.BufferAttribute(new Float32Array([x0, y0, 0, x1, y1, 0, x0, y0, -DEPTH, x1, y1, -DEPTH]), 3));
       q.setIndex([0, 1, 2, 1, 3, 2]);
-      this.shocks.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: 0x14d6a4, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })));
+      this.shocks.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: 0xff4a3d, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })));
     }
   }
 
@@ -157,11 +142,7 @@ export class InletScene {
     }
   }
 
-  // Colour range of the present mode, in shown units
-  range() {
-    const M = this.M ?? 2;
-    return this.mode === "mach" ? [0, Math.max(M, 1.5)] : this.mode === "pressure" ? [0, 0.95 * (1 + 0.2 * M * M) ** 3.5] : [0, 1];
-  }
+  range() { return range(this.mode, this.M ?? 2); }
 
   setMode(mode) { this.mode = mode; this.paint(); }
 
