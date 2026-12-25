@@ -25,6 +25,7 @@ main > section { position: relative; }
 #choke .lead, #yours .lead { text-shadow: 0 0 10px #0c0718, 0 1px 3px #0c0718; } #story .lead { max-width: 40ch; } #story { transition: opacity .2s; } #story h2 { font-size: clamp(38px, 4vw, 74px); margin-bottom: 10px; } .pin > div > h2 + .lead { margin-top: 12px; max-width: 52ch; }
 #choke h2, #yours h2 { max-width: 15em; font-size: clamp(44px, 5.4vw, 100px); }
 .bench { display: grid; grid-template-columns: minmax(200px, 1fr) auto auto; gap: 10px clamp(20px, 3vw, 56px); align-items: center; padding-top: 14px; } .bench::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 190px; background: linear-gradient(transparent, #0c0718e6 55%); }
+.bench[hidden] { display: none; } #tries { margin: 0; padding-left: 22px; min-height: 2.9em; display: grid; grid-template-columns: 1fr 1fr; gap: 0 34px; } #game { pointer-events: none; } #game::before { height: 130px; } #test { font-weight: 700; }
 .dial label { display: flex; justify-content: space-between; gap: 12px; } .dial output { font-weight: 600; } .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .bench p span { display: block; white-space: nowrap; } .bench p b { font-weight: 600; font-size: 22px; margin-left: 4px; }
 input[type=range] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 40px; margin: 0; background: none; cursor: pointer; }
 input[type=range]::-webkit-slider-runnable-track { height: 8px; background: linear-gradient(90deg, #54167a, #ce2058, #ff7a1a, #ffeeb0); } input[type=range]::-moz-range-track { height: 8px; background: linear-gradient(90deg, #54167a, #ce2058, #ff7a1a, #ffeeb0); }
@@ -42,6 +43,6 @@ dl { display: grid; grid-template-columns: 1fr auto; margin-top: 8px; } dt, dd {
 
 @media (max-width: 760px) {
   body { font-size: 16px; } .lead { font-size: 17px; } h1 { font-size: 25vw; } h2, #choke h2, #yours h2 { font-size: 13vw; } #story h2 { font-size: 11vw; } #mach { font-size: 41vw; } #count { gap: 12px; } #squeeze { font-size: 16px; }
-  .bench { grid-template-columns: minmax(0, 1fr); gap: 6px; padding-top: 0; } .bench::before { height: 280px; } .bench p { display: flex; flex-wrap: wrap; gap: 0 18px; } .bench p b { font-size: 18px; } .acts { gap: 6px 8px; } button { padding: 6px 13px; } .two { grid-template-columns: minmax(0, 1fr); } #more { padding-block: 70px; } th, td { padding-left: 8px; }
+  #tries { font-size: 15px; } .bench { grid-template-columns: minmax(0, 1fr); gap: 6px; padding-top: 0; } .bench::before { height: 280px; } .bench p { display: flex; flex-wrap: wrap; gap: 0 18px; } .bench p b { font-size: 18px; } .acts { gap: 6px 8px; } button { padding: 6px 13px; } .two { grid-template-columns: minmax(0, 1fr); } #more { padding-block: 70px; } th, td { padding-left: 8px; }
 }
 @media (max-height: 660px) and (min-width: 761px) { h1 { font-size: 124px; } h2, #choke h2, #yours h2 { font-size: 52px; } #mach { font-size: 170px; } #story h2 { font-size: 40px; } }

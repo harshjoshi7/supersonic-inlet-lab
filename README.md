@@ -21,6 +21,8 @@ happens when the engine asks for too little air and the last shock is pushed out
   wind-tunnel inlet test.
 - **Off-design:** fly the same inlet at another Mach number and see the spill.
 - **The ride:** scroll to follow one parcel of air through the shocks and read its Mach number as it slows.
+- **The game:** shape five inlets by hand with a few tests each. The score compares your pressure recovery with the best
+  ramps that shock theory can find.
 - **The picture:** the computed pressure glows inside a cut-open inlet. Drag the rings to bend the ramps and the cowl, and
   switch on the shock lines of the theory to compare.
 

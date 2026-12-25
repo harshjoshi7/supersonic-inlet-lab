@@ -1,6 +1,6 @@
 // The page: scrolling rides one parcel of air through the shocks; then the reader closes the throttle and bends the ramps.
 // Shock theory answers at once, and the flow solver works in the background.
-import { atmosphere, deg, optimumRamps, rad, R_AIR } from "./theory.js";
+import { atmosphere, deg, optimumRamps, rad, rampSystem, R_AIR } from "./theory.js";
 import { Shape, makeGrid, matchedMach, start, theory } from "./inlet.js";
 import { Plate, machAt } from "./plate.js";
 import { InletScene } from "./scene.js";
@@ -21,6 +21,8 @@ const FORMAT = { M: v => v.toFixed(2), demand: v => v + "%" };
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let worker = null, id = 0, now = null, points = [], pending = 0;
 let exact = null; // optimum angles without the slider's rounding, while they are in use
+
+let game = null; // the five rounds, while they are being played
 
 let scene = null;
 try { scene = new InletScene($("canvas")); } catch { $("no3d").hidden = $("plate").hidden = false; document.body.classList.add("no3d"); }
@@ -53,8 +55,8 @@ function engineMach(t, shape, M) {
   return Math.min(match * value("demand") / 100, 0.95);
 }
 
-function notice(text) { $("notice").textContent = text || "Pull a ring to bend a ramp or the cowl. The solver then works out the new flow."; }
-function say(text) { $("finding").textContent = text; }
+function notice(text) { if (game) return; $("notice").textContent = text || "Pull a ring to bend a ramp or the cowl. The solver then works out the new flow."; }
+function say(text) { if (game) return; $("finding").textContent = text; }
 
 // Rebuild the inlet and restart the flow
 function restart() {
@@ -243,7 +245,7 @@ function drawMarks() {
   });
   const xc = xl + 0.3 * (shape.xe - xl); rings.drop.setAttribute("transform", `translate(${P(px(xc, (shape.cowlInside(xc) + shape.cowlOutside(xc)) / 2))})`);
   for (const k in rings) {
-    rings[k].style.display = k !== "drop" && k[1] > angles.length ? "none" : "";
+    rings[k].style.display = (game && (k === "drop" || game.over)) || (k !== "drop" && k[1] > angles.length) ? "none" : "";
     rings[k].setAttribute("aria-valuenow", $(k).value); rings[k].setAttribute("aria-valuetext", $(k).value + " degrees");
   }
   marks.replaceChildren(...out);
@@ -262,6 +264,7 @@ function drawCane() {
 }
 
 function preset(name) {
+  if (game) play(false);
   const p = PRESETS[name];
   for (const k in p) if (k !== "n") set(k, p[k]);
   document.querySelector(`input[name=n][value="${p.n}"]`).checked = true;
@@ -275,6 +278,52 @@ Object.keys(PRESETS).forEach(name => {
   const b = Object.assign(document.createElement("button"), { type: "button", textContent: name }); b.dataset.name = name;
   b.onclick = () => { preset(name); scrollTo({ top: mix(...spot.yours, 0.6), behavior: calm ? "auto" : "smooth" }); }; $("strip").append(b);
 });
+
+// ---- the game: five inlets to shape by hand, a few tests each, scored against the best ramps there are ----
+const ROUNDS = [[2.2, 2, 4], [2.6, 2, 4], [3, 2, 3], [2.4, 3, 4], [3.2, 3, 4]], COUNT = ["no", "one", "two", "three", "four"]; // Mach, ramps, tests
+const kept = (M, angles) => rampSystem(M, angles)?.recovery ?? 0;
+const record = v => { try { if (v !== undefined) localStorage.setItem("inlet-game", v); return +localStorage.getItem("inlet-game") || 0; } catch { return 0; } };
+const inDegrees = angles => angles.map(a => deg(a).toFixed(1) + "°").join(", ");
+function board(head, text) {
+  $("finding").textContent = head; $("notice").textContent = text;
+  $("points").textContent = game.sum; $("record").textContent = record() ? `${record()} of 500` : "none yet";
+}
+function round(k) {
+  const [M, n, tests] = ROUNDS[k];
+  Object.assign(game, { k, M, n, left: tests, best: 0, over: false }); exact = null;
+  set("Md", M); set("M", M); set("demand", 112); set("drop", 6); set("margin", 3);
+  document.querySelector(`input[name=n][value="${n}"]`).checked = true;
+  for (let i = 1; i <= n; i++) set("a" + i, "5.0");
+  $("tries").replaceChildren(); $("test").textContent = "Test it"; restart();
+  board(`Mach ${M}, ${COUNT[n]} ramps`, `Round ${k + 1} of 5. Pull the rings to where you think the most pressure survives, then test it. You have ${COUNT[tests]} tests and the best one counts.`);
+}
+function test() {
+  const last = game.k === ROUNDS.length - 1;
+  if (game.over) { if (last) game.sum = 0; round(last ? 0 : game.k + 1); return; }
+  const angles = [1, 2, 3].slice(0, game.n).map(k => rad(value("a" + k))), top = optimumRamps(game.M, game.n).angles;
+  const got = kept(game.M, angles), most = kept(game.M, top);
+  game.best = Math.max(game.best, got); game.left--;
+  $("tries").append(Object.assign(document.createElement("li"), { textContent: `${inDegrees(angles)}: ${got ? pct(got) : "too steep"}` }));
+  if (game.left && most - game.best > 0.0005) {
+    const left = COUNT[game.left];
+    board(got ? `${pct(got)} of the pressure survives` : "Too steep, the shocks detach", `${left[0].toUpperCase() + left.slice(1)} test${game.left > 1 ? "s" : ""} left. The best ramps keep more.`);
+    return;
+  }
+  const points = Math.max(0, Math.round(100 - 1000 * (most - game.best))); // ten points for every percent of pressure lost against the best
+  game.sum += points; game.over = true; drawMarks();
+  const first = last && game.sum > record(); if (first) record(game.sum);
+  $("test").textContent = last ? "Play again" : "Next round";
+  board(last ? `${game.sum} of 500 points` : `${points} of 100 points`, `${last ? `${points} for this round. ` : ""}You kept ${pct(game.best)}. The best ramps keep ${pct(most)}, at ${inDegrees(top)}.${first ? " That is your best game." : ""}`);
+}
+function play(on) {
+  game = on ? { sum: 0 } : null;
+  $("game").hidden = !on; $("free").hidden = on;
+  if (on) { own(); round(0); } else restart();
+  $(on ? "test" : "play").focus({ preventScroll: true });
+}
+$("play").onclick = () => play(true); $("quit").onclick = () => play(false); $("test").onclick = test;
+$("controls").addEventListener("input", () => { if (game) play(false); }); // typing exact values ends the game
+
 const own = () => { for (const b of $("strip").children) b.setAttribute("aria-pressed", false); };
 $("Md").oninput = () => { own(); if (!$("Md").validity.valid) return; set("M", value("Md")); optimise(); restartSoon(); };
 $("ramps").onchange = () => { own(); optimise(); restartSoon(); };
