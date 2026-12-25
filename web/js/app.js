@@ -1,27 +1,31 @@
-// Page logic: reads the controls and the handles on the picture, evaluates shock theory at once and drives the
-// flow solver worker.
+// The page: scrolling rides one parcel of air through the shocks; then the reader closes the throttle and bends the ramps.
+// Shock theory answers at once, and the flow solver works in the background.
 import { atmosphere, deg, optimumRamps, rad, R_AIR } from "./theory.js";
 import { Shape, makeGrid, matchedMach, start, theory } from "./inlet.js";
-import { Plate, cssGradient, lastShock, range } from "./plate.js";
+import { Plate, machAt } from "./plate.js";
+import { InletScene } from "./scene.js";
 
 const $ = id => document.getElementById(id);
 const pct = x => Number.isFinite(x) ? (100 * x).toFixed(1) + "%" : "no flow";
 
 const PRESETS = {
+  "Mach 3, two ramps": { Md: 3, n: 2, M: 3, demand: 112, drop: 6, margin: 3, alt: 20 },
   "Mach 2, two ramps": { Md: 2, n: 2, M: 2, demand: 101, drop: 6, margin: 3, alt: 15 },
   "Mach 2, one ramp": { Md: 2, n: 1, M: 2, demand: 103, drop: 6, margin: 3, alt: 15 },
-  "Mach 3, steep ramps": { Md: 3, n: 2, M: 3, demand: 112, drop: 6, margin: 3, alt: 20 },
   "Too slow for its ramps": { Md: 2.5, n: 1, M: 2, demand: 125, drop: 6, margin: 3, alt: 15 },
-  "Too little demand: shock expelled": { Md: 2, n: 2, M: 2, demand: 85, drop: 6, margin: 3, alt: 15 },
+  "Too little demand": { Md: 2, n: 2, M: 2, demand: 85, drop: 6, margin: 3, alt: 15 },
 };
 const FORMAT = { M: v => v.toFixed(2), demand: v => v + "%" };
-const PICTURES = ["two-ramps", "one-ramp", "mach-3", "too-slow", "expelled"];
+
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let scene = null, worker = null, id = 0, now = null, points = [], pending = 0;
+let worker = null, id = 0, now = null, points = [], pending = 0;
 let exact = null; // optimum angles without the slider's rounding, while they are in use
 
-const plate = new Plate($("plate"));
+let scene = null;
+try { scene = new InletScene($("canvas")); } catch { $("no3d").hidden = $("plate").hidden = false; document.body.classList.add("no3d"); }
+const pic = scene ?? new Plate($("plate")); // without WebGL the flow is drawn flat
+const all = (name, text) => { for (const e of document.getElementsByClassName(name)) e.textContent = text; };
 
 const value = k => +$(k).value;
 const ramps = () => +document.querySelector("input[name=n]:checked").value;
@@ -49,7 +53,8 @@ function engineMach(t, shape, M) {
   return Math.min(match * value("demand") / 100, 0.95);
 }
 
-function notice(text) { $("notice").hidden = !text; $("notice").textContent = text; }
+function notice(text) { $("notice").textContent = text || "Pull a ring to bend a ramp or the cowl. The solver then works out the new flow."; }
+function say(text) { $("finding").textContent = text; }
 
 // Rebuild the inlet and restart the flow
 function restart() {
@@ -68,10 +73,10 @@ function restart() {
   catch (e) {
     now = null;
     $("status").textContent = "";
-    $("finding").textContent = "This shape cannot be built";
+    say("This shape cannot be built");
     notice(e.message[0].toUpperCase() + e.message.slice(1).replace("reduce the cowl drop", "reduce the cowl angle below the last ramp")
       + (e.message.includes("detached") ? ". Use smaller ramp angles or press Find the best ramps." : "."));
-    for (const k of ["t_rec", "t_cap", "t_me", "s_rec", "s_cap", "s_me", "s_cd", "p0", "T0", "mdot"]) $(k).textContent = "";
+    for (const k of ["t_rec", "t_cap", "t_me", "s_me", "s_cd", "p0", "T0", "mdot"]) $(k).textContent = ""; all("s_rec", ""); all("s_cap", "");
     drawCane();
     return;
   }
@@ -101,7 +106,7 @@ function showTheory(machE) {
   $("t_cap").textContent = t ? pct(t.capture) : "no solution";
   $("t_me").textContent = machE.toFixed(3) + " set";
   $("status").textContent = "Calculating the flow";
-  if (!now.perf) $("finding").textContent = `Mach ${now.M.toFixed(2)} air meets ${["one ramp", "two ramps", "three ramps"][now.angles.length - 1]}`;
+  if (!now.perf) say(`Mach ${now.M.toFixed(2)} air meets ${["one ramp", "two ramps", "three ramps"][now.angles.length - 1]}`);
 }
 
 function receive({ data: m }) {
@@ -111,21 +116,23 @@ function receive({ data: m }) {
   now.field = m;
   // the solver reports faster than the eye needs: draw about six pictures a second
   if (m.settled || performance.now() - now.painted > 160) { drawFlow(); now.painted = performance.now(); }
-  $("s_rec").textContent = pct(perf.recovery);
-  $("s_cap").textContent = pct(perf.capture);
+  all("s_rec", pct(perf.recovery));
+  all("s_cap", pct(perf.capture));
   $("s_me").textContent = Number.isFinite(perf.mach_exit) ? perf.mach_exit.toFixed(3) : "no flow";
   $("s_cd").textContent = perf.cowl_drag.toFixed(3);
   now.perf = perf;
   dimensional();
   const out = t && m.steps > 500 && perf.capture < t.capture - 0.08;
   $("status").textContent = m.settled === "settled" ? "Flow settled" : m.settled === "unsteady" ? "Flow does not settle: it keeps surging" : `Calculating the flow, step ${m.steps}`;
-  if (m.settled || out || !t || performance.now() - now.told > 900) $("finding").textContent = !t ? `These ramps are too steep for Mach ${now.M.toFixed(2)}`
-    : out ? "The last shock is pushed out, and air spills past the inlet"
-      : m.steps < 100 || !Number.isFinite(perf.recovery) ? $("finding").textContent
-        : `Mach ${now.M.toFixed(2)} air reaches the engine at Mach\u00a0${perf.mach_exit.toFixed(2)}, with ${pct(perf.recovery)} of its total pressure`;
-  if (performance.now() - now.told > 900) now.told = performance.now();
+  now.out = out;
+  if (m.settled || out || !t || performance.now() - now.told > 900) {
+    if (!t) say(`These ramps are too steep for Mach ${now.M.toFixed(2)}`); else if (out) say("The last shock is out");
+    else if (m.steps >= 100 && Number.isFinite(perf.recovery)) say(`${pct(perf.recovery)} of the pressure survives`);
+    now.told = performance.now();
+  }
+  choke(m);
   if (!t) notice("At this flight Mach number the ramps are too steep: their shocks detach, so shock theory has no answer. Real inlets lower their ramps here.");
-  else if (out) notice("The last shock has left the inlet and air spills over the lip. The figures are only rough now. To recover, raise the air demand and press Restart flow.");
+  else if (out) notice("The last shock has left the inlet and air spills over the lip. The figures are only rough now. To recover, raise the air demand and start the inlet again.");
   else if (!t.cowl_attached) notice("The outside of the cowl is too steep for an attached shock at this Mach number. Expect spill or an expelled shock.");
   else notice("");
   if (m.settled === "settled") {
@@ -143,31 +150,18 @@ function dimensional() {
 }
 
 // ---- the picture ---------------------------------------------------------------------------------------------------
-const mode = () => document.querySelector("input[name=mode]:checked").value;
+function drawShape() { pic.setShape(now.shape, now.grid); if (scene) scene.setShocks(now.shape, now.theory); drawMarks(); }
+function drawFlow() { if (now?.field) { pic.setField(now.field, now.M); route(); drawMarks(); } }
 
-function drawShape() {
-  if ($("solid").checked) { scene?.setShape(now.shape, now.grid); scene?.setShocks(now.shape, now.theory); return; }
-  plate.setShape(now.shape, now.grid);
-  drawMarks();
+// what happens when the engine asks for less air
+function choke(m) {
+  const d = value("demand");
+  $("chokeSay").textContent = now.out ? "Unstart: the shock is out" : d < 98 ? "The shock is moving forward" : "Now close the throttle";
+  $("chokeWhy").textContent = now.out ? "Air now spills around the inlet instead of going in. SR-71 crews knew the jolt this gives an aircraft. Opening the throttle alone may not bring the shock back." :
+    d < 98 ? "The engine takes less air than the ramps deliver. Pressure builds up behind the last shock and pushes it towards the lip." : "The last shock sits just inside the lip. Ask for less air and watch where it goes.";
 }
 
-function drawFlow() {
-  if (!now?.field) return;
-  if ($("solid").checked) scene?.setField(now.field, now.M); else { plate.setField(now.field, now.M); drawMarks(); }
-  drawLegend();
-}
-
-function drawLegend() {
-  const m = mode(), photo = m === "schlieren", hi = range(m, now?.M ?? 2)[1];
-  $("key").hidden = !photo; $("bar").hidden = $("ticks").hidden = photo;
-  $("view").classList.toggle("colour", !photo);
-  if (photo) return;
-  $("bar").style.background = cssGradient(m);
-  const t = m === "mach" ? ["Mach 0", "Mach 1", "Mach " + hi.toFixed(2)] : ["0", (hi / 2).toFixed(1) + " × outside pressure", hi.toFixed(1) + " ×"];
-  $("ticks").replaceChildren(...t.map(s => Object.assign(document.createElement("span"), { textContent: s })));
-}
-
-// Red pencil on the plate: one ring at the end of each ramp and one on the cowl. A ring is a slider for its angle.
+// One ring at the end of each ramp and one on the cowl. A ring is a slider for its angle.
 const NS = "http://www.w3.org/2000/svg";
 const el = (name, attributes, ...children) => {
   const e = document.createElementNS(NS, name);
@@ -178,13 +172,13 @@ const el = (name, attributes, ...children) => {
 const rings = {};
 for (const k of ["a1", "a2", "a3", "drop"]) {
   const g = rings[k] = el("g", { class: "ring", role: "slider", tabindex: 0, "aria-label": $(k).labels[0].textContent, "aria-valuemin": $(k).min, "aria-valuemax": $(k).max },
-    el("circle", { r: 22 }), el("circle", { r: 11, class: "under" }), el("circle", { r: 11, class: "line" }));
+    el("circle", { r: 22 }), el("circle", { r: 11, class: "line" }));
   g.onpointerdown = e => {
     if (!now) return;
     e.preventDefault();
     g.setPointerCapture(e.pointerId);
     g.focus({ focusVisible: false });
-    const box = $("view").getBoundingClientRect(), at = q => plate.toInlet(q.clientX - box.left, q.clientY - box.top);
+    const at = q => pic.toInlet(q.clientX, q.clientY - (scene ? 0 : $("plate").offsetTop));
     const from = value(k), first = angleAt(k, at(e)); // keep the grip where the finger landed on the ring
     let next = null;
     g.onpointermove = q => {
@@ -236,65 +230,23 @@ function move(k, v) {
 }
 
 function drawMarks() {
-  if (!now) return;
-  const { shape, theory: t, field } = now, { cx, cy, angles, xl, yl, xf, yf } = shape, out = [];
-  const px = (x, y) => plate.toPx(x, y), small = plate.cssW < 640, P = p => p.map(v => v.toFixed(1)).join(" ");
-  for (const d of plate.metal()) out.push(el("path", { class: "metal", d }));
-  if ($("lines").checked && t) {
-    let up = 0;
-    const lines = t.stages.map((s, k) => {
-      const a = up + s.beta, l = Math.min((xl - cx[k]) / Math.cos(a), 1.35 / Math.sin(a));
-      up += angles[k];
-      return [[cx[k], cy[k]], [cx[k] + l * Math.cos(a), cy[k] + l * Math.sin(a)]];
-    });
-    lines.push([[xl, yl], [xf, yf]]);
-    for (const [a, b] of lines) { const d = `M${P(px(...a))}L${P(px(...b))}`; out.push(el("path", { class: "theory", d }), el("path", { class: "theory", d })); }
-  }
-  let before = 0;
+  if (!now || (scene && !Number.isFinite(pic.toPx(0, 0)[0]))) return;
+  const { shape, theory: t } = now, { cx, cy, angles, xl, yl, xf, yf } = shape, out = [], top = scene ? 0 : $("plate").offsetTop;
+  const px = (x, y) => { const p = pic.toPx(x, y); return [p[0], p[1] + top]; }, P = p => p.map(v => v.toFixed(1)).join(" ");
+  if (!scene) {
+    for (const d of pic.metal()) out.push(el("path", { class: "metal", d, transform: `translate(0 ${top})` }));
+    if ($("lines").checked && t) { let up = 0; const lines = t.stages.map((s, k) => { const a = up + s.beta, l = Math.min((xl - cx[k]) / Math.cos(a), 1.35 / Math.sin(a)); up += angles[k]; return [[cx[k], cy[k]], [cx[k] + l * Math.cos(a), cy[k] + l * Math.sin(a)]]; }); for (const [a, b] of [...lines, [[xl, yl], [xf, yf]]]) out.push(el("path", { class: "theory", d: `M${P(px(...a))}L${P(px(...b))}` })); }
+  } else scene.shocks.visible = $("lines").checked;
   angles.forEach((a, k) => {
-    const [x, y] = px(cx[k], cy[k]), [x1, y1] = px(cx[k + 1], cy[k + 1]), l = small ? 34 : 62 + 14 * (angles.length === 1), g = 1 + 0.35 * k * (angles.length > 2);
-    const ex = x + l * g * Math.cos(before), ey = y - l * g * Math.sin(before) + 8;
-    out.push(el("path", { class: "dash", d: `M${P([x + 14, y - 14 * Math.tan(before) + 8])}L${P([ex, ey])}` }));
-    out.push(el("text", { x: (ex + 8).toFixed(1), y: (ey + (small ? 14 : 18)).toFixed(1) }, `${deg(a).toFixed(1)}°`));
-    rings["a" + (k + 1)].setAttribute("transform", `translate(${P([x1, y1])})`);
-    before += a;
+    const p = px(cx[k + 1], cy[k + 1]); rings["a" + (k + 1)].setAttribute("transform", `translate(${P(p)})`);
+    out.push(el("text", { x: p[0] + 2, y: p[1] + 38, "text-anchor": "middle" }, `${deg(a).toFixed(1)}°`));
   });
-  const xc = xl + 0.22 * (shape.xe - xl);
-  rings.drop.setAttribute("transform", `translate(${P(px(xc, (shape.cowlInside(xc) + shape.cowlOutside(xc)) / 2))})`);
+  const xc = xl + 0.3 * (shape.xe - xl); rings.drop.setAttribute("transform", `translate(${P(px(xc, (shape.cowlInside(xc) + shape.cowlOutside(xc)) / 2))})`);
   for (const k in rings) {
     rings[k].style.display = k !== "drop" && k[1] > angles.length ? "none" : "";
-    rings[k].setAttribute("aria-valuenow", $(k).value);
-    rings[k].setAttribute("aria-valuetext", $(k).value + " degrees");
-  }
-  const s = field && (field.settled || field.steps > 500) ? lastShock(field, now.grid, shape) : null; // not while it is still on its way
-  if (s && now.perf.capture > (t?.capture ?? 1) - 0.08) {
-    const [x, y] = px(s.x, s.y), l = small ? 22 : 62, side = x + l + (small ? 100 : 145) < plate.cssW ? 1 : -1;
-    const at = (a, b) => P([side * a, b]);
-    out.push(el("g", { transform: `translate(${P([x, y])})` },
-      el("path", { class: "onphoto", d: `M${at(l + 14, 0)}Q${at(l * 0.6, 12)} ${at(16, 2)}l${at(10, -9)}M${at(16, 2)}l${at(11, 7)}` }),
-      el("text", { class: "onphoto", x: side * (l + 20), y: 8, "text-anchor": side > 0 ? "start" : "end" }, "last shock")));
+    rings[k].setAttribute("aria-valuenow", $(k).value); rings[k].setAttribute("aria-valuetext", $(k).value + " degrees");
   }
   marks.replaceChildren(...out);
-}
-
-// The 3D view is loaded only when someone asks for it
-async function solid(on) {
-  for (const id of ["plate", "marks"]) $(id).toggleAttribute("hidden", on);
-  $("canvas").hidden = $("dots_l").hidden = $("home").hidden = !on;
-  if (on && !scene) {
-    try {
-      const { InletScene } = await import("./scene.js");
-      scene = new InletScene($("canvas"), { reducedMotion: calm });
-      scene.shocks.visible = $("lines").checked;
-    } catch {
-      $("solid").checked = false; $("solid").disabled = true;
-      solid(false);
-      notice("This browser cannot show the 3D view (WebGL is off). Everything else still works.");
-      return;
-    }
-  }
-  if (scene) { scene.mode = mode(); scene.renderer.setAnimationLoop($("solid").checked ? () => scene.frame() : null); }
-  if (now) { drawShape(); drawFlow(); }
 }
 
 function drawCane() {
@@ -319,12 +271,9 @@ function preset(name) {
   drawCane();
 }
 
-Object.keys(PRESETS).forEach((name, k) => {
-  const b = document.createElement("button"), i = new Image(480, 225);
-  i.src = `img/${PICTURES[k]}.jpg`; i.alt = "";
-  b.type = "button"; b.dataset.name = name; b.append(i, name);
-  b.onclick = () => { preset(name); if ($("view").getBoundingClientRect().top < 0) $("view").scrollIntoView({ behavior: calm ? "auto" : "smooth" }); };
-  $("strip").append(b);
+Object.keys(PRESETS).forEach(name => {
+  const b = Object.assign(document.createElement("button"), { type: "button", textContent: name }); b.dataset.name = name;
+  b.onclick = () => { preset(name); scrollTo({ top: mix(...spot.yours, 0.6), behavior: calm ? "auto" : "smooth" }); }; $("strip").append(b);
 });
 const own = () => { for (const b of $("strip").children) b.setAttribute("aria-pressed", false); };
 $("Md").oninput = () => { own(); if (!$("Md").validity.valid) return; set("M", value("Md")); optimise(); restartSoon(); };
@@ -339,16 +288,74 @@ $("optimise").onclick = () => { optimise(); restart(); };
 $("demand").oninput = throttle;
 $("alt").oninput = () => { labels(); dimensional(); };
 $("fine").onchange = restart;
-$("restart").onclick = restart;
-$("home").onclick = () => scene?.home();
-$("modes").onchange = () => { plate.mode = mode(); if (scene) scene.mode = mode(); drawFlow(); };
-$("solid").onchange = e => solid(e.target.checked);
-$("lines").onchange = e => { if (scene) scene.shocks.visible = e.target.checked; if (!$("solid").checked) drawMarks(); };
-new ResizeObserver(() => {
-  const box = $("view").getBoundingClientRect();
-  if (now && !$("solid").checked && (box.width !== plate.cssW || box.height !== plate.cssH)) { drawShape(); drawFlow(); }
-}).observe($("view"));
-$("dots").checked = !calm;
-$("dots").onchange = e => { if (scene) scene.particlesOn = e.target.checked; };
-drawLegend();
-preset(Object.keys(PRESETS)[0]);
+$("again").onclick = () => { if (value("demand") < 105) set("demand", 112); restart(); };
+let push = 0;
+$("push").onclick = () => { clearInterval(push); push = setInterval(() => { const v = Math.max(84, value("demand") - 2); set("demand", v); throttle(); if (v === 84) clearInterval(push); }, 70); };
+$("lines").onchange = drawMarks;
+
+// ---- the parcel of air: its way through the computed flow, from far ahead to the engine ----
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
+let path = [], stops = [];
+function route() {
+  if (!scene) return; const { field: f, shape, theory: t, M } = now; let x = -0.75, y = 0.62 * (t?.capture ?? 1); path = [];
+  for (let n = 0; n < 900 && x < shape.xe - 0.02; n++) {
+    const c = scene.cell(x, y), u = c < 0 ? M : f.u[c], v = c < 0 ? 0 : f.v[c], q = Math.hypot(u, v); path.push([x, y, c < 0 ? M : machAt(f, c), c < 0 ? 1 : 1.4 * f.p[c]]);
+    if (!(u > 0.05)) break; x += 0.012 * u / q; y += 0.012 * v / q; if (x > 0) y = Math.max(y, shape.body(x) + 0.02); if (x > shape.xl && y < shape.cowlInside(x) + 0.05) y = Math.min(y, shape.cowlInside(x) - 0.02);
+  }
+  for (let k = 0; k < 2; k++) path = path.map((p, i) => { const a = path[Math.max(0, i - 2)], b = path[Math.min(path.length - 1, i + 2)]; return [p[0], p[1], (a[2] + p[2] + b[2]) / 3, (a[3] + p[3] + b[3]) / 3]; });
+  stops = (t?.stages ?? []).map(s => path.findIndex(p => p[2] < (s.M_in + s.M_out) / 2)); stops.push(path.findIndex(p => p[2] < 1));
+}
+const NTH = ["first", "second", "third"];
+let told = null;
+function story(i) {
+  const p = path[i]; $("mach").textContent = p[2].toFixed(2); $("squeeze").textContent = `Mach, at ${p[3] < 1.05 ? "the outside pressure" : `${p[3].toFixed(1)} times the outside pressure`}`;
+  const n = now.angles.length; let k = 0; stops.forEach((s, j) => { if (s >= 0 && i >= s) k = j + 1; }); if (k === n + 1 && i > stops[n] + (path.length - stops[n]) * 0.4) k = n + 2;
+  const key = k + $("s_me").textContent; if (key === told) return; told = key;
+  const [head, text] = k === 0 ? ["The air has no warning", "News of an obstacle travels at the speed of sound. This inlet arrives faster than that."]
+    : k <= n ? [`Through the ${NTH[k - 1]} shock`, `The ${NTH[k - 1]} ramp turns the air by ${deg(now.angles[k - 1]).toFixed(1)}°. A shock forms where it starts, and the air behind it is slower and denser.`]
+      : k === n + 1 ? ["Below the speed of sound", "The last shock stands across the duct. Behind it the engine can breathe. A few weak shocks waste less pressure than one strong one."]
+        : ["Ready for the engine", `The air reaches it at Mach ${$("s_me").textContent}, with ${document.querySelector(".s_rec").textContent} of its total pressure. The rest was lost in the shocks.`];
+  $("step").textContent = head; $("why").textContent = text;
+}
+
+// ---- the scroll: where the camera stands along the page ----
+const spot = {}, hand = { az: 0, el: 0, v: 0, on: false };
+let W = 1, H = 1, views = [], pos = scrollY, before = performance.now(), ready = "";
+function measure() {
+  W = $("stage").clientWidth; H = $("stage").clientHeight; scene?.size(W, H);
+  for (const s of document.querySelectorAll("main > section")) spot[s.id] = [s.offsetTop, s.offsetTop + s.offsetHeight - innerHeight];
+  if (now && !scene) { drawShape(); drawFlow(); } aim();
+}
+function aim() {
+  const { xe, xl } = now?.shape ?? { xe: 3.2, xl: 1.6 }, big = W > 760, V = (y, x, h, z, az, el, wide, tall, ox, oy, parcel = 0, follow = 0) => ({ y, x, h, z, az, el, wide, tall, ox, oy, parcel, follow }), at = (id, f) => mix(...spot[id], f);
+  const side = [0, 0, 0, big ? xe + 1.1 : xl + 1.1, big ? 2.2 : 1.8];
+  views = [V(0, xl, 0.5, -0.8, big ? -42 : -50, 16, big ? 4.6 : 3.3, 2.5, big ? 0.26 : 0.05, big ? -0.2 : -0.12), V(at("ride", 0), 0.2, 0.55, -0.5, -30, 12, 4, 2.4, 0, -0.2, 1, 0.5),
+    V(at("ride", 0.14), 0, 0.55, -0.2, -16, 7, big ? 3.4 : 2.2, 2.3, big ? 0.2 : 0, big ? -0.36 : -0.34, 1, 1), V(at("ride", 0.92), 0, 0.7, -0.1, -7, 4, big ? 3 : 1.7, 2.3, big ? 0.1 : 0, big ? -0.56 : -0.4, 1, 1),
+    ...["choke", "yours"].flatMap(id => [V(at(id, 0.1), big ? xe / 2 - 0.05 : xl * 0.62, 0.62, ...side, big ? 0 : 0, big ? -0.1 : -0.06), V(at(id, 1), big ? xe / 2 - 0.05 : xl * 0.62, 0.62, ...side, 0, big ? -0.1 : -0.06)])];
+}
+function viewAt(y) {
+  if (y <= views[0].y) return { ...views[0] };
+  for (let i = 1; i < views.length; i++) if (y <= views[i].y) { const a = views[i - 1], b = views[i], t = ease((y - a.y) / Math.max(1, b.y - a.y)), v = {}; for (const k in a) v[k] = mix(a[k], b[k], t); return v; }
+  return { ...views.at(-1) };
+}
+const cv = $("canvas");
+cv.onpointerdown = e => { hand.on = true; hand.x = e.clientX; hand.y = e.clientY; cv.setPointerCapture(e.pointerId); };
+cv.onpointermove = e => { if (!hand.on) return; hand.v = (e.clientX - hand.x) * 0.2; hand.az = clamp(hand.az - hand.v, -70, 70); hand.el = clamp(hand.el + (e.clientY - hand.y) * 0.15, -20, 50); hand.x = e.clientX; hand.y = e.clientY; };
+cv.onpointerup = cv.onpointercancel = () => { hand.on = false; };
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (t - before) / 1000); before = t;
+  pos = calm ? scrollY : pos + (scrollY - pos) * (1 - Math.exp(-dt * 8)); if (Math.abs(scrollY - pos) < 0.3) pos = scrollY;
+  if (!hand.on) { hand.az *= Math.exp(-dt * 0.8); hand.el *= Math.exp(-dt * 0.8); }
+  const f = id => (pos - spot[id][0]) / Math.max(1, spot[id][1] - spot[id][0]), mine = clamp((f("yours") + 0.05) / 0.12);
+  $("marks").style.opacity = scene ? mine : clamp((f("choke") + 0.1) / 0.1); $("marks").classList.toggle("live", mine > 0.5); if (!scene) $("plate").style.opacity = $("marks").style.opacity;
+  if (!scene || !now || pos > spot.more[0] + 4) return;
+  const v = viewAt(pos); let at = null;
+  if (path.length) { const i = Math.round(clamp((f("ride") - 0.02) / 0.94) * (path.length - 1)); at = path[i]; story(i); }
+  scene.show({ ...v, x: v.x + v.follow * ((at?.[0] ?? 0) - v.x), y: v.h + v.follow * 0.4 * ((at?.[1] ?? 0.6) - v.h), az: v.az + hand.az, el: v.el + hand.el }, calm ? 0 : dt, at);
+  if (mine > 0) { const key = [v, W, H, now.id, hand.az.toFixed(2), hand.el.toFixed(2)].map(x => JSON.stringify(x)).join(); if (key !== ready) { ready = key; drawMarks(); } }
+}
+preset("Mach 3, two ramps");
+measure(); addEventListener("resize", measure); document.fonts?.ready.then(measure);
+requestAnimationFrame(frame);
+window.__app = { at: spot };

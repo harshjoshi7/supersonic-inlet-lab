@@ -5,93 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Supersonic Inlet Lab</title>
 <meta name="description" content="Design a supersonic ramp inlet from shock theory and check it with a 2D flow solver running in the browser.">
-<meta name="theme-color" content="#0b0b0b">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23999'/%3E%3Cpath d='M0 13 8 9l8 1v6H0z'/%3E%3Cpath d='M1 13 9 3' stroke='%23e02c20' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="preload" href="fonts/ibm-plex-sans-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#0c0718">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230c0718'/%3E%3Cpath d='M0 13 8 9l8 1v6H0z'/%3E%3Cpath d='M1 13 9 3' stroke='%23ff7a1a' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{"imports": {"three": "./vendor/three/three.module.js"}}</script>
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
-<header>
-  <h1>Supersonic Inlet Lab</h1>
-  <p id="finding"></p>
-</header>
+<div id="stage"><canvas id="canvas" aria-label="The inlet cut open, with the computed flow coloured by its pressure. Drag to turn it."></canvas><canvas id="plate" hidden></canvas><svg id="marks" aria-label="Handles on the inlet"></svg></div>
+<p id="no3d" role="status" hidden>This browser cannot show the 3D view because WebGL is off. The flow is drawn flat instead, and all the numbers work.</p>
 <main>
-  <section aria-label="Flow through the inlet">
-    <div id="view">
-      <canvas id="plate" role="img" aria-label="The computed flow through the inlet, drawn like a wind tunnel photograph"></canvas>
-      <svg id="marks" aria-label="Handles on the inlet"></svg>
-      <canvas id="canvas" hidden aria-label="3D view of the inlet with the computed flow on its far wall. Drag to turn, scroll to zoom."></canvas>
-      <p id="status" role="status"></p>
-    </div>
-    <p id="notice" hidden></p>
-    <div id="bench">
-      <div class="dial"><label for="demand">Engine air demand</label><output id="demand_o"></output><input id="demand" type="range" min="80" max="140" step="1" aria-describedby="demand_h"></div>
-      <div class="dial"><label for="M">Flight Mach number</label><output id="M_o"></output><input id="M" type="range" min="1.5" max="3.4" step="0.05"></div>
-      <div id="look">
-        <div class="seg" role="radiogroup" aria-label="Show the flow as" id="modes">
-          <label><input type="radio" name="mode" value="schlieren" checked><span>Photo</span></label><label><input type="radio" name="mode" value="mach"><span>Mach</span></label><label><input type="radio" name="mode" value="pressure"><span>Pressure</span></label>
-        </div>
-        <label class="tick"><input type="checkbox" id="solid">3D</label>
-        <label class="tick"><input type="checkbox" id="lines">Theory shocks</label>
-        <label class="tick" id="dots_l" hidden><input type="checkbox" id="dots">Air particles</label>
-        <button type="button" id="home" hidden>Reset view</button>
-      </div>
-      <p class="hint" id="demand_h">At 100% the engine swallows exactly the air that shock theory predicts. Ask for more and the last shock moves into the duct, which costs pressure. Ask for less and it is pushed out.</p>
-      <div id="legend"><p id="key">Dark bands are shocks, where the air is squeezed. Light areas are where it expands.</p><div id="bar" hidden></div><div id="ticks" hidden></div></div>
-    </div>
-  </section>
-
-  <section id="strip" aria-label="Examples"></section>
-
-  <section id="sheet">
-    <div id="results">
-      <h2>Theory against the computed flow</h2>
-      <table>
-        <thead><tr><td></td><th scope="col">Flow solver</th><th scope="col">Shock theory</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Pressure recovery</th><td id="s_rec"></td><td id="t_rec"></td></tr>
-          <tr><th scope="row">Air captured</th><td id="s_cap"></td><td id="t_cap"></td></tr>
-          <tr><th scope="row">Engine-face Mach</th><td id="s_me"></td><td id="t_me"></td></tr>
-          <tr><th scope="row">Cowl pressure drag, C<sub>D</sub></th><td id="s_cd"></td><td>not given</td></tr>
-        </tbody>
-      </table>
-      <button type="button" id="restart">Restart flow</button>
-      <label class="tick"><input type="checkbox" id="fine">Fine grid (slower)</label>
-    </div>
-
-    <div>
-      <h2>Recovery against air captured</h2>
-      <svg id="cane" viewBox="0 0 300 190" role="img" aria-label="Settled points as the engine demand changes"></svg>
-      <p class="hint">Each settled flow adds a point. The cross is shock theory.</p>
-      <h2>At the engine face</h2>
-      <dl>
-        <dt>Total pressure</dt><dd id="p0"></dd>
-        <dt>Total temperature</dt><dd id="T0"></dd>
-        <dt>Airflow per m² of capture area</dt><dd id="mdot"></dd>
-      </dl>
-    </div>
-
-    <form id="controls" aria-label="Exact values" onsubmit="return false">
-      <h2>Exact values</h2>
-      <div class="field"><label for="Md">Design Mach number</label><input id="Md" type="number" inputmode="decimal" min="1.5" max="3.2" step="0.05"><span></span></div>
-      <div class="field"><span id="nl">Number of ramps</span>
-        <div class="seg" role="radiogroup" aria-labelledby="nl" id="ramps">
-          <label><input type="radio" name="n" value="1"><span>1</span></label><label><input type="radio" name="n" value="2"><span>2</span></label><label><input type="radio" name="n" value="3"><span>3</span></label>
-        </div></div>
-      <div class="field"><label for="a1">Ramp 1 turn</label><input id="a1" type="number" inputmode="decimal" min="2" max="32" step="0.1"><span>°</span></div>
-      <div class="field"><label for="a2">Ramp 2 turn</label><input id="a2" type="number" inputmode="decimal" min="2" max="32" step="0.1"><span>°</span></div>
-      <div class="field"><label for="a3">Ramp 3 turn</label><input id="a3" type="number" inputmode="decimal" min="2" max="32" step="0.1"><span>°</span></div>
-      <div class="field"><label for="drop">Cowl angle below last ramp</label><input id="drop" type="number" inputmode="decimal" min="0" max="14" step="0.5"><span>°</span></div>
-      <div class="field"><label for="margin">Gap between shocks and lip, of height</label><input id="margin" type="number" inputmode="decimal" min="0" max="10" step="0.5"><span>%</span></div>
-      <div class="field"><label for="alt">Altitude</label><input id="alt" type="number" inputmode="decimal" min="0" max="25" step="0.5"><span>km</span></div>
-      <button type="button" id="optimise">Find the best ramps</button>
-    </form>
-  </section>
+<section id="hero"><div class="pin"><h1>The engine cannot breathe at Mach&nbsp;3</h1>
+  <p class="lead">It needs air slower than sound. These ramps slow it down with shock waves, and you can ride along.</p></div></section>
+<section id="ride"><div class="pin"><p id="count"><b id="mach"></b><span id="squeeze"></span></p>
+  <div id="story"><h2 id="step"></h2><p class="lead" id="why"></p></div></div></section>
+<section id="choke"><div class="pin"><div><h2 id="chokeSay">Now close the throttle</h2><p class="lead" id="chokeWhy"></p></div>
+  <div class="bench"><div class="dial"><label for="demand">Air the engine asks for<output id="demand_o"></output></label><input id="demand" type="range" min="80" max="140" step="1"></div>
+    <div class="acts"><button type="button" id="push">Push the shock out</button><button type="button" id="again">Start the inlet again</button></div>
+    <p><span>Pressure kept <b class="s_rec"></b></span><span>Air captured <b class="s_cap"></b></span></p></div></div></section>
+<section id="yours"><div class="pin"><div><h2 id="finding"></h2><p class="lead" id="notice"></p></div>
+  <div class="bench"><div class="dial"><label for="M">Flight Mach number<output id="M_o"></output></label><input id="M" type="range" min="1.5" max="3.4" step="0.05"></div>
+    <div class="acts"><div class="seg" role="radiogroup" aria-label="Number of ramps" id="ramps"><label><input type="radio" name="n" value="1"><span>1 ramp</span></label><label><input type="radio" name="n" value="2" checked><span>2</span></label><label><input type="radio" name="n" value="3"><span>3</span></label></div><button type="button" id="optimise">Find the best ramps</button><label class="tick"><input type="checkbox" id="lines">Theory shocks</label></div>
+    <p><span>Pressure kept <b class="s_rec"></b></span><span>Air captured <b class="s_cap"></b></span><span id="status" role="status"></span></p></div></div></section>
+<section id="more"><div>
+  <h2>Inlets worth trying</h2><div id="strip"></div>
+  <div class="two"><div><h2>Theory against the computed flow</h2>
+    <table><thead><tr><td></td><th scope="col">Flow solver</th><th scope="col">Shock theory</th></tr></thead><tbody>
+      <tr><th scope="row">Pressure recovery</th><td class="s_rec"></td><td id="t_rec"></td></tr><tr><th scope="row">Air captured</th><td class="s_cap"></td><td id="t_cap"></td></tr>
+      <tr><th scope="row">Engine-face Mach</th><td id="s_me"></td><td id="t_me"></td></tr><tr><th scope="row">Cowl pressure drag, C<sub>D</sub></th><td id="s_cd"></td><td>not given</td></tr></tbody></table>
+    <h3>At the engine face</h3><dl><dt>Total pressure</dt><dd id="p0"></dd><dt>Total temperature</dt><dd id="T0"></dd><dt>Airflow per m² of capture area</dt><dd id="mdot"></dd></dl></div>
+  <form id="controls" aria-label="Exact values" onsubmit="return false"><h2>Exact values</h2>
+    <div class="field"><label for="Md">Design Mach number</label><input id="Md" type="number" inputmode="decimal" min="1.5" max="3.2" step="0.05"><span></span></div>
+    <div class="field"><label for="a1">Ramp 1 turn</label><input id="a1" type="number" inputmode="decimal" min="2" max="32" step="0.1"><span>°</span></div>
+    <div class="field"><label for="a2">Ramp 2 turn</label><input id="a2" type="number" inputmode="decimal" min="2" max="32" step="0.1"><span>°</span></div>
+    <div class="field"><label for="a3">Ramp 3 turn</label><input id="a3" type="number" inputmode="decimal" min="2" max="32" step="0.1"><span>°</span></div>
+    <div class="field"><label for="drop">Cowl angle below last ramp</label><input id="drop" type="number" inputmode="decimal" min="0" max="14" step="0.5"><span>°</span></div>
+    <div class="field"><label for="margin">Gap between shocks and lip, of height</label><input id="margin" type="number" inputmode="decimal" min="0" max="10" step="0.5"><span>%</span></div>
+    <div class="field"><label for="alt">Altitude</label><input id="alt" type="number" inputmode="decimal" min="0" max="25" step="0.5"><span>km</span></div>
+    <label class="tick"><input type="checkbox" id="fine">Fine grid (slower)</label></form></div>
+  <h2>Recovery against air captured</h2><svg id="cane" viewBox="0 0 300 190" role="img" aria-label="Settled points as the engine demand changes"></svg><p>Each settled flow adds a point. The cross is shock theory.</p>
+  <h2>How far to trust it</h2><p>Perfect gas without friction, in two dimensions. Real inlets lose more to the boundary layer: a Mach 3.07 two-ramp inlet tested by NACA (RM E56H23) recovered 55% without boundary-layer removal and 64% with it, against 72% from shock losses alone. The picture shows the calculation settling, not real time, and the speed of the drifting streaks is only for show. A study tool, not for design approval. <a href="https://github.com/harshjoshi7/supersonic-inlet-lab">Method and validation</a></p>
+</div></section>
 </main>
-<footer>
-  <p>Perfect gas without friction, in two dimensions. Real inlets lose more to the boundary layer: a Mach 3.07 two-ramp inlet tested by NACA (RM E56H23) recovered 55% without boundary-layer removal and 64% with it, against 72% from shock losses alone. The picture is drawn from the calculation, not taken with a camera, and shows it settling, not real time. A study tool, not for design approval. <a href="https://github.com/harshjoshi7/supersonic-inlet-lab">Method and validation</a></p>
-</footer>
 </body>
 </html>
