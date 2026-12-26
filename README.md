@@ -10,7 +10,7 @@ happens when the engine asks for too little air and the last shock is pushed out
 
 **[Open the live page](https://harshjoshi7.github.io/supersonic-inlet-lab/)**
 
-![Mach 2 inlet with two ramps, drawn as a black and white schlieren photograph with red handles on the ramps](results/explorer.png)
+![Mach 3 inlet with two ramps, the computed pressure glowing from purple to orange, with rings to bend the ramps and the cowl](results/explorer.png)
 
 ## What it does
 
